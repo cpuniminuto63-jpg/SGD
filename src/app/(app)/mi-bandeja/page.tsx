@@ -2,12 +2,12 @@ import Link from "next/link";
 import { sql, isNotNull, inArray, and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { institutions } from "@/lib/db/schema";
-import { requireRole } from "@/lib/auth/require-role";
+import { getCurrentProfile } from "@/lib/auth/get-current-profile";
 import { reviewQueueInstitutionIds, visibleInstitutionIds, institutionIdInFilter } from "@/lib/authz/visible-institutions";
 import { requestSgdSecondReview } from "@/app/(app)/sedes/[institutionId]/actions";
 import { StatusBadge } from "@/components/status-badge";
 import { InlineDocReviewForm } from "@/components/inline-doc-review-form";
-import { REVIEW_STATUS_ORDER, REVIEW_STATUS_META, ALL_REVIEW_STATUSES } from "@/lib/review-status";
+import { REVIEW_STATUS_ORDER, REVIEW_STATUS_META } from "@/lib/review-status";
 import type { EstadoActualRow } from "@/lib/types/estado-actual-row";
 import type { ReviewStatus } from "@/lib/db/types";
 
@@ -37,13 +37,10 @@ export default async function MiBandejaPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  // Solo los perfiles que revisan documentos (igual que el menú): para "consulta" el
-  // alcance es todo y la página le mostraba formularios de revisión de las 306 sedes.
-  const profile = await requireRole("administrador", "coordinador", "revisor");
+  const profile = await getCurrentProfile();
   const params = await searchParams;
   const page = Math.max(1, Number(params.page ?? "1") || 1);
-  // Un estado fuera del enum llegaba tal cual a la consulta y Postgres respondía con error.
-  const estado = ALL_REVIEW_STATUSES.includes(params.estado as ReviewStatus) ? (params.estado as ReviewStatus) : undefined;
+  const estado = params.estado as ReviewStatus | undefined;
   const q = params.q?.trim();
 
   const ids = await reviewQueueInstitutionIds(profile);
@@ -391,25 +388,27 @@ export default async function MiBandejaPage({
 
       {totalSedes > PAGE_SIZE ? (
         <div className="flex justify-between text-sm text-foreground-muted">
-          <Link prefetch={false}
-            href={hrefWith({ page: String(page - 1) })}
-            aria-disabled={page <= 1}
-            className={page <= 1 ? "pointer-events-none opacity-40" : "text-brand-primary hover:underline"}
-          >
-            ← Anterior
-          </Link>
+          {page <= 1 ? (
+            <span aria-disabled="true" className="opacity-40">
+              ← Anterior
+            </span>
+          ) : (
+            <Link prefetch={false} href={hrefWith({ page: String(page - 1) })} className="text-brand-primary hover:underline">
+              ← Anterior
+            </Link>
+          )}
           <span>
             Página {page} de {Math.ceil(totalSedes / PAGE_SIZE)} ({totalSedes} sedes)
           </span>
-          <Link prefetch={false}
-            href={hrefWith({ page: String(page + 1) })}
-            aria-disabled={page * PAGE_SIZE >= totalSedes}
-            className={
-              page * PAGE_SIZE >= totalSedes ? "pointer-events-none opacity-40" : "text-brand-primary hover:underline"
-            }
-          >
-            Siguiente →
-          </Link>
+          {page * PAGE_SIZE >= totalSedes ? (
+            <span aria-disabled="true" className="opacity-40">
+              Siguiente →
+            </span>
+          ) : (
+            <Link prefetch={false} href={hrefWith({ page: String(page + 1) })} className="text-brand-primary hover:underline">
+              Siguiente →
+            </Link>
+          )}
         </div>
       ) : null}
     </div>
