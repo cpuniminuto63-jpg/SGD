@@ -3,6 +3,30 @@ import { auth } from "@/auth";
 
 const PUBLIC_PATHS = ["/login", "/recuperar-acceso", "/api/auth"];
 
+/** CSP con nonce por petición (guía oficial de Next.js 16, "Content Security Policy").
+ * Antes la CSP iba fija en next.config.mjs con `script-src 'self'`, que bloqueaba los
+ * scripts inline con los que Next.js hidrata la página: en producción React nunca
+ * arrancaba en el navegador (error #412) y lo que depende de JavaScript del cliente
+ * (avisos, importadores, confirmaciones) no funcionaba. Con el nonce, Next.js marca sus
+ * propios scripts y el navegador solo ejecuta esos. style-src conserva 'unsafe-inline'
+ * sin nonce: con un nonce ahí el navegador ignora 'unsafe-inline' y se rompen los
+ * estilos inline de Tailwind/Next. */
+function contentSecurityPolicy(nonce: string): string {
+  const isDev = process.env.NODE_ENV === "development";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ");
+}
+
 export const proxy = auth((req) => {
   const isPublicPath = PUBLIC_PATHS.some((path) => req.nextUrl.pathname.startsWith(path));
   const isLoggedIn = !!req.auth?.user;
@@ -20,7 +44,15 @@ export const proxy = auth((req) => {
     return NextResponse.redirect(url);
   }
 
-  const response = NextResponse.next();
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = contentSecurityPolicy(nonce);
+  // Next.js lee la CSP de los encabezados de la PETICIÓN para ponerle el nonce a sus scripts.
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", csp);
   // Todo lo que pasa por aquí es contenido autenticado (o la página de login, que
   // igual no debe quedar cacheada con datos de sesión de otra persona detrás de un
   // proxy/CDN) — nunca debe guardarse en caché compartida.
