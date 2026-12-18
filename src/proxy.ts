@@ -38,7 +38,10 @@ export const proxy = auth((req) => {
     return NextResponse.redirect(url);
   }
 
-  if (isLoggedIn && req.nextUrl.pathname === "/login") {
+  // Con ?error= se deja ver el login aunque haya cookie de sesión: getCurrentProfile manda
+  // aquí a una cuenta desactivada o eliminada, y redirigirla a "/" la devolvía al login en
+  // un bucle infinito (ERR_TOO_MANY_REDIRECTS, prueba SEC-14).
+  if (isLoggedIn && req.nextUrl.pathname === "/login" && !req.nextUrl.searchParams.has("error")) {
     const url = req.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);

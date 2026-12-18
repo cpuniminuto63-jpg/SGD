@@ -12,7 +12,9 @@ export async function getCurrentProfile(): Promise<CurrentProfile> {
 
   const [profile] = await db.select().from(profiles).where(eq(profiles.id, session.user.id)).limit(1);
 
-  if (!profile) redirect("/login");
+  // Con ?error= para que el proxy deje ver el login: sin el parámetro, una sesión de una
+  // cuenta eliminada rebotaba entre /login y / sin fin.
+  if (!profile) redirect("/login?error=" + encodeURIComponent("Tu cuenta ya no existe. Contacta al administrador."));
   if (!profile.active) {
     redirect("/login?error=" + encodeURIComponent("Tu cuenta está inactiva. Contacta al administrador."));
   }
