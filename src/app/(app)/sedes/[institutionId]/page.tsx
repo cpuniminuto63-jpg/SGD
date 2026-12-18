@@ -180,7 +180,7 @@ export default async function SedeDetallePage({
 
   return (
     <div className="space-y-6">
-      <Link href="/sedes" className="text-sm font-medium text-brand-primary hover:underline">
+      <Link prefetch={false} href="/sedes" className="text-sm font-medium text-brand-primary hover:underline">
         ← Volver al explorador de sedes
       </Link>
 
@@ -562,7 +562,7 @@ export default async function SedeDetallePage({
                   })}
 
                   {canComment && sectionId ? (
-                    <Link
+                    <Link prefetch={false}
                       href={`/sedes/${institutionId}/comentarios/${sectionId}`}
                       className="inline-block text-sm font-medium text-brand-primary hover:underline"
                     >

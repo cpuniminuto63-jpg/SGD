@@ -62,8 +62,18 @@ export const proxy = auth((req) => {
   return response;
 });
 
+// Las precargas de next/link y el latido /api/ping no pasan por el proxy: Auth.js reemite la
+// cookie de sesión en cada respuesta que atraviesa el proxy, y una de esas respuestas en vuelo
+// al cerrar sesión volvía a crear la cookie (la sesión "revivía"; prueba E2E-AUT-07). Las
+// páginas y el ping igual verifican la sesión por su cuenta (getCurrentProfile / auth()).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|logos/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    {
+      source: "/((?!_next/static|_next/image|favicon.ico|logos/|api/ping|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
   ],
 };

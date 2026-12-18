@@ -63,7 +63,7 @@ export function InlineDocReviewForm({
       >
         Guardar
       </button>
-      <Link
+      <Link prefetch={false}
         href={`/mi-bandeja/${expectedDocumentId}?back=${encodeURIComponent(returnTo)}`}
         className="text-xs font-medium text-foreground-muted hover:text-brand-primary hover:underline"
       >

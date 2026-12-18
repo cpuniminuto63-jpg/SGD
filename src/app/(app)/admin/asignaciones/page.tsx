@@ -137,7 +137,7 @@ export default async function AsignacionesPage({
             <ul className="divide-y divide-border">
               {revisores.map((r) => (
                 <li key={r.id}>
-                  <Link
+                  <Link prefetch={false}
                     href={hrefWith({ revisor: r.id, page: undefined, q: params.q })}
                     className={
                       "block px-4 py-2 text-sm hover:bg-surface-muted " +
@@ -279,7 +279,7 @@ export default async function AsignacionesPage({
 
               {count > PAGE_SIZE ? (
                 <div className="flex justify-between text-sm text-foreground-muted">
-                  <Link
+                  <Link prefetch={false}
                     href={hrefWith({ page: String(page - 1) })}
                     aria-disabled={page <= 1}
                     className={page <= 1 ? "pointer-events-none opacity-40" : "text-brand-primary hover:underline"}
@@ -289,7 +289,7 @@ export default async function AsignacionesPage({
                   <span>
                     Página {page} de {Math.ceil(count / PAGE_SIZE)}
                   </span>
-                  <Link
+                  <Link prefetch={false}
                     href={hrefWith({ page: String(page + 1) })}
                     aria-disabled={page * PAGE_SIZE >= count}
                     className={

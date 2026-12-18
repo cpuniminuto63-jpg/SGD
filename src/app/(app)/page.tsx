@@ -305,7 +305,7 @@ export default async function ResumenGeneralPage() {
                       ? `${meta.label} por apartado:\n${desglose.map((d) => `${d.apartado}: ${d.count}`).join("\n")}`
                       : `${meta.label}: sin documentos en este estado`;
                   return (
-                    <Link
+                    <Link prefetch={false}
                       key={status}
                       href={`/mi-bandeja?estado=${status}`}
                       title={tooltip}
@@ -378,7 +378,7 @@ export default async function ResumenGeneralPage() {
                 <h2 className="text-base font-semibold text-foreground">
                   Avance por coordinador (desde el {formatDay("2026-08-18")})
                 </h2>
-                <Link href="/admin/seguimiento" className="text-xs font-medium text-brand-primary hover:underline">
+                <Link prefetch={false} href="/admin/seguimiento" className="text-xs font-medium text-brand-primary hover:underline">
                   Ver calendario completo →
                 </Link>
               </div>
@@ -582,7 +582,7 @@ export default async function ResumenGeneralPage() {
                       return (
                         <tr key={row.mentorName} className="border-b border-border last:border-0">
                           <td className="px-4 py-2 font-medium text-foreground">
-                            <Link href={mentorHref} className="hover:underline">
+                            <Link prefetch={false} href={mentorHref} className="hover:underline">
                               {row.mentorName}
                             </Link>
                           </td>
@@ -590,7 +590,7 @@ export default async function ResumenGeneralPage() {
                           {SEDE_OVERALL_STATUS_ORDER.map((status) => (
                             <td key={status} className="px-3 py-2">
                               {row.counts[status] > 0 ? (
-                                <Link
+                                <Link prefetch={false}
                                   href={`${mentorHref}&estado=${status}`}
                                   className="font-medium hover:underline"
                                   style={{ color: `var(${SEDE_OVERALL_STATUS_META[status].colorVar})` }}
@@ -604,7 +604,7 @@ export default async function ResumenGeneralPage() {
                           ))}
                           <td className="px-3 py-2">
                             {row.sgdAprobado > 0 ? (
-                              <Link href={`${mentorHref}&pipeline=sgd_aprobado`} className="font-medium text-status-cumple hover:underline">
+                              <Link prefetch={false} href={`${mentorHref}&pipeline=sgd_aprobado`} className="font-medium text-status-cumple hover:underline">
                                 {row.sgdAprobado}
                               </Link>
                             ) : (
@@ -613,7 +613,7 @@ export default async function ResumenGeneralPage() {
                           </td>
                           <td className="px-3 py-2">
                             {row.sgdRechazado > 0 ? (
-                              <Link href={`${mentorHref}&pipeline=sgd_rechazado_total`} className="font-medium text-status-no-esta hover:underline">
+                              <Link prefetch={false} href={`${mentorHref}&pipeline=sgd_rechazado_total`} className="font-medium text-status-no-esta hover:underline">
                                 {row.sgdRechazado}
                               </Link>
                             ) : (
@@ -622,7 +622,7 @@ export default async function ResumenGeneralPage() {
                           </td>
                           <td className="px-3 py-2">
                             {row.trasladoEafit > 0 ? (
-                              <Link href={`${mentorHref}&pipeline=eafit`} className="font-medium text-brand-accent hover:underline">
+                              <Link prefetch={false} href={`${mentorHref}&pipeline=eafit`} className="font-medium text-brand-accent hover:underline">
                                 {row.trasladoEafit}
                               </Link>
                             ) : (
@@ -631,7 +631,7 @@ export default async function ResumenGeneralPage() {
                           </td>
                           <td className="px-3 py-2">
                             {row.entregadoCpe > 0 ? (
-                              <Link href={`${mentorHref}&pipeline=cpe`} className="font-medium text-status-cumple hover:underline">
+                              <Link prefetch={false} href={`${mentorHref}&pipeline=cpe`} className="font-medium text-status-cumple hover:underline">
                                 {row.entregadoCpe}
                               </Link>
                             ) : (

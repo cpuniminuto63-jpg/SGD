@@ -42,7 +42,7 @@ export function AppSidebar({ role }: { role: UserRole }) {
             <ul className="mt-1 space-y-0.5">
               {section.items.map((item) => (
                 <li key={item.href}>
-                  <Link
+                  <Link prefetch={false}
                     href={item.href}
                     className="block rounded-md px-2 py-1.5 text-sm text-foreground hover:bg-surface-muted focus-visible:bg-surface-muted"
                   >

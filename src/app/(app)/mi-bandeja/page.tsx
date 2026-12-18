@@ -188,7 +188,7 @@ export default async function MiBandejaPage({
           <ul className="mt-2 space-y-1">
             {reReviewAlerts.map((a) => (
               <li key={a.id}>
-                <Link href={`/sedes/${a.id}`} className="font-medium underline underline-offset-2 hover:opacity-80">
+                <Link prefetch={false} href={`/sedes/${a.id}`} className="font-medium underline underline-offset-2 hover:opacity-80">
                   {a.sedeName}
                 </Link>
                 <span className="text-foreground-muted"> — solicitado el {a.requestedAt.toLocaleDateString("es-CO")}</span>
@@ -207,7 +207,7 @@ export default async function MiBandejaPage({
           <ul className="mt-2 space-y-3">
             {sgdRejectedAlerts.map((a) => (
               <li key={a.id}>
-                <Link href={`/sedes/${a.id}`} className="font-medium underline underline-offset-2 hover:opacity-80">
+                <Link prefetch={false} href={`/sedes/${a.id}`} className="font-medium underline underline-offset-2 hover:opacity-80">
                   {a.sedeName}
                 </Link>
                 {a.decisionAt ? (
@@ -317,7 +317,7 @@ export default async function MiBandejaPage({
                       </span>
                     </div>
                   </div>
-                  <Link
+                  <Link prefetch={false}
                     href={`/sedes/${sede.institution_id}`}
                     className="shrink-0 text-xs font-medium text-brand-primary hover:underline"
                   >
@@ -388,7 +388,7 @@ export default async function MiBandejaPage({
 
       {totalSedes > PAGE_SIZE ? (
         <div className="flex justify-between text-sm text-foreground-muted">
-          <Link
+          <Link prefetch={false}
             href={hrefWith({ page: String(page - 1) })}
             aria-disabled={page <= 1}
             className={page <= 1 ? "pointer-events-none opacity-40" : "text-brand-primary hover:underline"}
@@ -398,7 +398,7 @@ export default async function MiBandejaPage({
           <span>
             Página {page} de {Math.ceil(totalSedes / PAGE_SIZE)} ({totalSedes} sedes)
           </span>
-          <Link
+          <Link prefetch={false}
             href={hrefWith({ page: String(page + 1) })}
             aria-disabled={page * PAGE_SIZE >= totalSedes}
             className={

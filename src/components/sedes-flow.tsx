@@ -19,7 +19,7 @@ interface StatCard {
 function Card({ card }: { card: StatCard }) {
   return (
     <div className="flex flex-col items-center gap-2">
-      <Link
+      <Link prefetch={false}
         href={card.href}
         className={`flex w-full flex-col items-center rounded-lg border border-border p-4 text-center shadow-sm transition-colors hover:bg-surface-muted ${
           card.isTotal ? "bg-surface-muted" : "bg-surface"
@@ -32,7 +32,7 @@ function Card({ card }: { card: StatCard }) {
         {card.note ? <p className="mt-1 text-[10px] text-foreground-muted/70">{card.note}</p> : null}
       </Link>
       {card.badge && card.badge.value > 0 ? (
-        <Link
+        <Link prefetch={false}
           href={card.badge.href}
           className="rounded-full border border-status-subsanar/40 bg-status-subsanar/10 px-2.5 py-1 text-[11px] font-medium text-status-subsanar hover:bg-status-subsanar/20"
         >

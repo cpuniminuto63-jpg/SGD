@@ -65,7 +65,7 @@ export default async function RevisarDocumentoPage({
 
   return (
     <div className="space-y-6">
-      <Link href={backHref} className="text-sm font-medium text-brand-primary hover:underline">
+      <Link prefetch={false} href={backHref} className="text-sm font-medium text-brand-primary hover:underline">
         ← Volver a la bandeja
       </Link>
 

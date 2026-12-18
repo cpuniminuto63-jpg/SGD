@@ -148,7 +148,7 @@ export default async function SedesPage({
         <div className="flex items-center gap-2 rounded-md border border-brand-primary/30 bg-brand-primary/10 px-3 py-2 text-sm">
           <span className="text-foreground-muted">Filtro activo:</span>
           <span className="font-medium text-brand-primary">{filtroActivoLabel}</span>
-          <Link href={`/sedes${q ? `?q=${encodeURIComponent(q)}` : ""}`} className="ml-auto text-xs text-foreground-muted hover:underline">
+          <Link prefetch={false} href={`/sedes${q ? `?q=${encodeURIComponent(q)}` : ""}`} className="ml-auto text-xs text-foreground-muted hover:underline">
             Quitar filtro ✕
           </Link>
         </div>
@@ -238,7 +238,7 @@ export default async function SedesPage({
                       {lastActivity ? new Date(lastActivity).toLocaleDateString("es-CO") : "—"}
                     </td>
                     <td className="px-4 py-2 text-right">
-                      <Link href={`/sedes/${row.id}`} className="font-medium text-brand-primary hover:underline">
+                      <Link prefetch={false} href={`/sedes/${row.id}`} className="font-medium text-brand-primary hover:underline">
                         Ver sede
                       </Link>
                     </td>
@@ -252,7 +252,7 @@ export default async function SedesPage({
 
       {totalRows > PAGE_SIZE ? (
         <div className="flex justify-between text-sm text-foreground-muted">
-          <Link
+          <Link prefetch={false}
             href={`/sedes?${new URLSearchParams({
               ...(q ? { q } : {}),
               ...(estadoFiltro ? { estado: estadoFiltro } : {}),
@@ -268,7 +268,7 @@ export default async function SedesPage({
           <span>
             Página {page} de {Math.ceil(totalRows / PAGE_SIZE)} ({totalRows} sedes)
           </span>
-          <Link
+          <Link prefetch={false}
             href={`/sedes?${new URLSearchParams({
               ...(q ? { q } : {}),
               ...(estadoFiltro ? { estado: estadoFiltro } : {}),
