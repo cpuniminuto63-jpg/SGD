@@ -8,7 +8,10 @@ import { isRateLimited, recordFailedAttempt, clearAttempts } from "@/lib/auth/lo
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
-  session: { strategy: "jwt" },
+  // Por defecto Auth.js deja la sesión viva 30 días y no hay forma de revocar un JWT ya
+  // emitido (p. ej. después de cambiar la contraseña). 12 horas acotan esa ventana; con
+  // updateAge de 1 hora la sesión se renueva sola mientras la persona siga trabajando.
+  session: { strategy: "jwt", maxAge: 12 * 60 * 60, updateAge: 60 * 60 },
   pages: { signIn: "/login" },
   providers: [
     Credentials({

@@ -39,7 +39,11 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/admin/usuarios", label: "Usuarios", roles: ["administrador"] },
       { href: "/admin/seguimiento", label: "Seguimiento y calendario", roles: ["administrador"] },
-      { href: "/admin/asignaciones", label: "Asignación de sedes", roles: ["administrador", "coordinador"] },
+      // Solo administrador: la página y su acción exigen requireRole("administrador"); antes el menú
+      // también se la mostraba al coordinador y siempre terminaba en "no tienes permiso"
+      // (registro-decisiones-pendientes.md, ítem 2). Si se decide dar acceso al coordinador,
+      // hay que cambiar las tres piezas juntas.
+      { href: "/admin/asignaciones", label: "Asignación de sedes", roles: ["administrador"] },
       { href: "/admin/catalogo", label: "Catálogo documental", roles: ["administrador"] },
       { href: "/admin/importaciones", label: "Importación de matrices", roles: ["administrador"] },
       { href: "/admin/errores-importacion", label: "Control de errores de importación", roles: ["administrador"] },
