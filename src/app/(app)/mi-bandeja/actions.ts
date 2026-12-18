@@ -8,16 +8,25 @@ import { expectedDocuments, reviewEvents, institutions } from "@/lib/db/schema";
 import { getCurrentProfile } from "@/lib/auth/get-current-profile";
 import { visibleInstitutionIds } from "@/lib/authz/visible-institutions";
 import { REVIEW_STATUS_META } from "@/lib/review-status";
+import { safeInternalPath } from "@/lib/safe-redirect";
 import type { FindingType, PriorityLevel, ReviewStatus } from "@/lib/db/types";
+
+/** Roles que revisan documentos (los mismos que ven "Mi bandeja de revisión" en el menú).
+ * "consulta" es de solo lectura; "sgd" y "coordinador_eafit" deciden sobre la sede,
+ * no sobre documentos individuales. */
+const REVIEW_ROLES = ["administrador", "coordinador", "revisor"];
 
 const REVIEW_SCHEMA = z.object({
   expected_document_id: z.uuid(),
   status: z.enum(["pendiente_revision", "no_esta", "pendiente_subsanar", "volver_a_campo", "cumple", "no_aplica", "reemplazado"]),
   observation: z.string().trim().max(4000).optional().default(""),
-  finding_type: z.string().trim().max(100).optional().default(""),
+  finding_type: z
+    .enum(["", "documento_ausente", "nomenclatura_incorrecta", "extension_incorrecta", "ubicacion_incorrecta", "duplicado", "calidad_contenido", "otro"])
+    .optional()
+    .default(""),
   requires_remediation: z.string().optional(),
-  remediation_due_date: z.string().trim().max(20).optional().default(""),
-  priority: z.string().trim().max(20).optional().default(""),
+  remediation_due_date: z.union([z.literal(""), z.iso.date()]).optional().default(""),
+  priority: z.enum(["", "baja", "media", "alta", "urgente"]).optional().default(""),
   file_reference: z.string().trim().max(2000).optional().default(""),
   closing_comment: z.string().trim().max(4000).optional().default(""),
   next: z.string().trim().max(2000).optional().default(""),
@@ -26,10 +35,13 @@ const REVIEW_SCHEMA = z.object({
 
 export async function submitReview(formData: FormData): Promise<void> {
   const profile = await getCurrentProfile();
+  const fallbackReturnTo = "/mi-bandeja";
+  if (!REVIEW_ROLES.includes(profile.role)) {
+    redirect(`/?error=${encodeURIComponent("Tu perfil no puede registrar revisiones de documentos.")}`);
+  }
 
   const raw = Object.fromEntries(formData.entries());
   const parsed = REVIEW_SCHEMA.safeParse(raw);
-  const fallbackReturnTo = "/mi-bandeja";
   if (!parsed.success) {
     redirect(`${fallbackReturnTo}?error=${encodeURIComponent("Datos inválidos para guardar la revisión.")}`);
   }
@@ -53,7 +65,7 @@ export async function submitReview(formData: FormData): Promise<void> {
   const priority = (priorityRaw || null) as PriorityLevel | null;
   const fileReference = fileReferenceRaw || null;
   const closingComment = closingCommentRaw || null;
-  const returnTo = parsed.data.return_to || `/mi-bandeja/${expectedDocumentId}`;
+  const returnTo = safeInternalPath(parsed.data.return_to, `/mi-bandeja/${expectedDocumentId}`);
   const statusValue = status as ReviewStatus;
 
   const meta = REVIEW_STATUS_META[statusValue];
@@ -101,17 +113,18 @@ export async function submitReview(formData: FormData): Promise<void> {
       createdAt: reviewedAt,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido";
+    // El detalle técnico va al log del servidor, no a la URL que ve el usuario.
+    console.error("submitReview: fallo al insertar review_event", err);
     redirect(
       `${returnTo}${returnTo.includes("?") ? "&" : "?"}error=${encodeURIComponent(
-        `No se pudo guardar la revisión: ${message}`
+        "No se pudo guardar la revisión. Intenta de nuevo."
       )}`
     );
   }
 
   await clearReReviewMark(expectedDocumentId, reviewedAt);
 
-  redirect(next || returnTo);
+  redirect(safeInternalPath(next, returnTo));
 }
 
 /** Si la coordinación había pedido "volver a revisar" esta sede (ver

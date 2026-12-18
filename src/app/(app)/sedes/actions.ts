@@ -7,6 +7,7 @@ import { db } from "@/lib/db/client";
 import { sectionComments, sectionReviews } from "@/lib/db/schema";
 import { getCurrentProfile } from "@/lib/auth/get-current-profile";
 import { visibleInstitutionIds } from "@/lib/authz/visible-institutions";
+import { safeInternalPath } from "@/lib/safe-redirect";
 import type { ReviewStatus } from "@/lib/db/types";
 
 const COMMENT_SCHEMA = z.object({
@@ -33,11 +34,11 @@ export async function submitSectionComment(formData: FormData): Promise<void> {
   const raw = Object.fromEntries(formData.entries());
   const parsed = COMMENT_SCHEMA.safeParse(raw);
   if (!parsed.success) {
-    const fallback = String(raw.return_to ?? "/sedes");
+    const fallback = safeInternalPath(raw.return_to, "/sedes");
     redirect(`${fallback}${fallback.includes("?") ? "&" : "?"}error=${encodeURIComponent("El comentario no es válido o está vacío.")}`);
   }
   const { institution_id: institutionId, section_id: sectionId, comment } = parsed.data;
-  const returnTo = parsed.data.return_to || `/sedes/${institutionId}/comentarios/${sectionId}`;
+  const returnTo = safeInternalPath(parsed.data.return_to, `/sedes/${institutionId}/comentarios/${sectionId}`);
 
   // Sin RLS a nivel de base de datos: hay que verificar aquí que la sede es visible
   // para el usuario actual antes de insertar el comentario (ver visible-institutions.ts).
@@ -68,10 +69,10 @@ export async function submitSectionComment(formData: FormData): Promise<void> {
       version: nextVersion,
     });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "Error desconocido";
+    console.error("submitSectionComment: fallo al insertar el comentario", e);
     redirect(
       `${returnTo}${returnTo.includes("?") ? "&" : "?"}error=${encodeURIComponent(
-        `No se pudo guardar el comentario: ${message}`
+        "No se pudo guardar el comentario. Intenta de nuevo."
       )}`
     );
   }
@@ -93,12 +94,12 @@ export async function submitSectionReview(formData: FormData): Promise<void> {
   const raw = Object.fromEntries(formData.entries());
   const parsed = SECTION_REVIEW_SCHEMA.safeParse(raw);
   if (!parsed.success) {
-    const fallback = String(raw.return_to ?? "/sedes");
+    const fallback = safeInternalPath(raw.return_to, "/sedes");
     redirect(`${fallback}${fallback.includes("?") ? "&" : "?"}error=${encodeURIComponent("Datos inválidos para guardar el comentario del apartado.")}`);
   }
   const { institution_id: institutionId, section_id: sectionId, comment } = parsed.data;
   const status = parsed.data.status as ReviewStatus;
-  const returnTo = parsed.data.return_to || `/sedes/${institutionId}`;
+  const returnTo = safeInternalPath(parsed.data.return_to, `/sedes/${institutionId}`);
 
   // Sin RLS de respaldo: verificar visibilidad antes de insertar.
   const visibleIds = await visibleInstitutionIds(profile);
@@ -119,10 +120,10 @@ export async function submitSectionReview(formData: FormData): Promise<void> {
       reviewerId: profile.id,
     });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "Error desconocido";
+    console.error("submitSectionReview: fallo al insertar el comentario del apartado", e);
     redirect(
       `${returnTo}${returnTo.includes("?") ? "&" : "?"}error=${encodeURIComponent(
-        `No se pudo guardar el veredicto del apartado: ${message}`
+        "No se pudo guardar el comentario del apartado. Intenta de nuevo."
       )}`
     );
   }

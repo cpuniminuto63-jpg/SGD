@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { reviewerAssignments } from "@/lib/db/schema";
 import { requireRole } from "@/lib/auth/require-role";
+import { safeInternalPath } from "@/lib/safe-redirect";
 
 function fail(returnTo: string, message: string): never {
   const sep = returnTo.includes("?") ? "&" : "?";
@@ -17,7 +18,7 @@ export async function toggleAssignment(formData: FormData): Promise<void> {
   const profileId = String(formData.get("profile_id") ?? "");
   const institutionId = String(formData.get("institution_id") ?? "");
   const shouldAssign = String(formData.get("next_action") ?? "") === "assign";
-  const returnTo = String(formData.get("return_to") ?? "/admin/asignaciones");
+  const returnTo = safeInternalPath(formData.get("return_to"), "/admin/asignaciones");
 
   if (!profileId || !institutionId) {
     fail(returnTo, "Faltan datos para actualizar la asignación.");

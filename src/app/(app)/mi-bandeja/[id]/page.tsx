@@ -7,6 +7,7 @@ import { visibleInstitutionIds } from "@/lib/authz/visible-institutions";
 import { StatusBadge } from "@/components/status-badge";
 import { ToastFromSearchParams } from "@/components/toast-from-search-params";
 import { REVIEW_STATUS_META } from "@/lib/review-status";
+import { safeInternalPath } from "@/lib/safe-redirect";
 import type { EstadoActualRow } from "@/lib/types/estado-actual-row";
 import type { HistorialRevisionRow } from "@/lib/types/historial-row";
 
@@ -20,10 +21,13 @@ export default async function RevisarDocumentoPage({
   const { id } = await params;
   const { back, error: submitError } = await searchParams;
   const profile = await getCurrentProfile();
+  // Un id que no es UUID no existe: se responde 404 sin llegar a la base de datos (antes
+  // el error de Postgres "invalid input syntax for type uuid" se mostraba en pantalla).
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
   const ids = await visibleInstitutionIds(profile);
 
   let row: EstadoActualRow | null = null;
-  let docError: string | null = null;
+  let docError = false;
 
   try {
     const result = await db.execute(sql`
@@ -33,13 +37,14 @@ export default async function RevisarDocumentoPage({
     const rows = result as unknown as EstadoActualRow[];
     row = rows[0] ?? null;
   } catch (err) {
-    docError = err instanceof Error ? err.message : "Error desconocido";
+    console.error("RevisarDocumentoPage: fallo al cargar el documento", err);
+    docError = true;
   }
 
   if (docError) {
     return (
       <div role="alert" className="rounded-lg border border-status-no-esta/30 bg-status-no-esta/10 p-4 text-sm text-status-no-esta">
-        No se pudo cargar el documento: {docError}
+        No se pudo cargar el documento. Intenta de nuevo en unos minutos.
       </div>
     );
   }
@@ -61,7 +66,7 @@ export default async function RevisarDocumentoPage({
     historialRows = [];
   }
 
-  const backHref = back || "/mi-bandeja";
+  const backHref = safeInternalPath(back, "/mi-bandeja");
 
   return (
     <div className="space-y-6">
