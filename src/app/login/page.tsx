@@ -105,7 +105,7 @@ export default async function LoginPage({
           . No hay registro público: las cuentas las crea el administrador.
         </p>
 
-        <p className="mt-4 text-center text-[11px] text-foreground-muted/70">
+        <p className="mt-4 text-center text-[11px] text-foreground-muted">
           Desarrollado por Jhonatan Castro
         </p>
       </div>
