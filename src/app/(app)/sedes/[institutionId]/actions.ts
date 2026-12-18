@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import { institutions, auditLog } from "@/lib/db/schema";
@@ -10,6 +10,13 @@ import { visibleInstitutionIds } from "@/lib/authz/visible-institutions";
 import { getSedeAndApartadoStatusMaps } from "@/lib/sede-status";
 
 const ID_SCHEMA = z.object({ institution_id: z.uuid() });
+
+/** La decisión de SGD sigue abierta: sin decisión, o rechazada con segunda revisión pedida.
+ * Va en el WHERE del UPDATE (no solo en assertSgdDecisionAllowed) para que dos personas que
+ * deciden al mismo tiempo no se pisen: sin esto ambas pasaban la verificación previa y
+ * ganaba la última escritura (prueba CONC-02). */
+const SGD_DECISION_OPEN = sql`(${institutions.sgdDecision} is null or (${institutions.sgdDecision} = 'rechazado' and ${institutions.sgdSecondReviewRequestedAt} is not null))`;
+const DECISION_TAKEN_MESSAGE = "Otra persona acaba de registrar una decisión sobre esta sede. Recarga la página para verla.";
 const REJECT_SCHEMA = z.object({
   institution_id: z.uuid(),
   comment: z.string().trim().min(1, "El comentario es obligatorio").max(4000),
@@ -120,8 +127,9 @@ export async function markSgdAprobado(formData: FormData): Promise<void> {
   await assertVisible(institutionId);
   const before = await assertSgdDecisionAllowed(institutionId);
 
+  let updated: { id: string }[] = [];
   try {
-    await db
+    updated = await db
       .update(institutions)
       .set({
         sgdDecision: "aprobado",
@@ -131,7 +139,15 @@ export async function markSgdAprobado(formData: FormData): Promise<void> {
         sgdSecondReviewRequestedAt: null,
         sgdSecondReviewRequestedBy: null,
       })
-      .where(eq(institutions.id, institutionId));
+      .where(and(eq(institutions.id, institutionId), SGD_DECISION_OPEN))
+      .returning({ id: institutions.id });
+  } catch (err) {
+    console.error("markSgdAprobado: fallo al actualizar", err);
+    fail(institutionId, "No se pudo aprobar. Intenta de nuevo.");
+  }
+  if (updated.length === 0) fail(institutionId, DECISION_TAKEN_MESSAGE);
+
+  try {
     // El comentario de rechazo (si lo había) se borra de institutions arriba a propósito
     // -- pero queda preservado acá en el historial de auditoría, en vez de perderse para
     // siempre sin dejar rastro de por qué SGD la había rechazado antes de aprobarla.
@@ -144,7 +160,7 @@ export async function markSgdAprobado(formData: FormData): Promise<void> {
       after: { sgdDecision: "aprobado" },
     });
   } catch (err) {
-    fail(institutionId, `No se pudo aprobar: ${err instanceof Error ? err.message : "error desconocido"}.`);
+    console.error("markSgdAprobado: la decisión quedó guardada pero falló el registro de auditoría", err);
   }
 
   redirect(`/sedes/${institutionId}?success=${encodeURIComponent("Sede aprobada por SGD — ya se puede marcar Traslado EAFIT.")}`);
@@ -170,8 +186,9 @@ export async function markSgdRechazado(formData: FormData): Promise<void> {
   await assertVisible(institutionId);
   const before = await assertSgdDecisionAllowed(institutionId);
 
+  let updated: { id: string }[] = [];
   try {
-    await db
+    updated = await db
       .update(institutions)
       .set({
         sgdDecision: "rechazado",
@@ -181,7 +198,15 @@ export async function markSgdRechazado(formData: FormData): Promise<void> {
         sgdSecondReviewRequestedAt: null,
         sgdSecondReviewRequestedBy: null,
       })
-      .where(eq(institutions.id, institutionId));
+      .where(and(eq(institutions.id, institutionId), SGD_DECISION_OPEN))
+      .returning({ id: institutions.id });
+  } catch (err) {
+    console.error("markSgdRechazado: fallo al actualizar", err);
+    fail(institutionId, "No se pudo rechazar. Intenta de nuevo.");
+  }
+  if (updated.length === 0) fail(institutionId, DECISION_TAKEN_MESSAGE);
+
+  try {
     await db.insert(auditLog).values({
       actorId: profile.id,
       action: "sgd_rechazado",
@@ -191,7 +216,7 @@ export async function markSgdRechazado(formData: FormData): Promise<void> {
       after: { sgdDecision: "rechazado", sgdRejectionComment: comment },
     });
   } catch (err) {
-    fail(institutionId, `No se pudo rechazar: ${err instanceof Error ? err.message : "error desconocido"}.`);
+    console.error("markSgdRechazado: la decisión quedó guardada pero falló el registro de auditoría", err);
   }
 
   redirect(`/sedes/${institutionId}?success=${encodeURIComponent("Sede rechazada por SGD.")}`);
@@ -386,13 +411,30 @@ export async function markCpeAprobado(formData: FormData): Promise<void> {
   await assertVisible(institutionId);
   await assertCpeDecisionAllowed(institutionId);
 
+  let updated: { id: string }[] = [];
   try {
-    await db
+    updated = await db
       .update(institutions)
       .set({ cpeDecision: "aprobado", cpeDecisionAt: new Date(), cpeDecisionBy: profile.id, cpeRejectionComment: null })
-      .where(eq(institutions.id, institutionId));
+      .where(and(eq(institutions.id, institutionId), isNull(institutions.cpeDecision)))
+      .returning({ id: institutions.id });
   } catch (err) {
-    fail(institutionId, `No se pudo aprobar: ${err instanceof Error ? err.message : "error desconocido"}.`);
+    console.error("markCpeAprobado: fallo al actualizar", err);
+    fail(institutionId, "No se pudo aprobar. Intenta de nuevo.");
+  }
+  if (updated.length === 0) fail(institutionId, DECISION_TAKEN_MESSAGE);
+
+  try {
+    await db.insert(auditLog).values({
+      actorId: profile.id,
+      action: "cpe_aprobado",
+      entity: "institutions",
+      entityId: institutionId,
+      before: { cpeDecision: null },
+      after: { cpeDecision: "aprobado" },
+    });
+  } catch (err) {
+    console.error("cpe_aprobado: la decisión quedó guardada pero falló el registro de auditoría", err);
   }
 
   redirect(`/sedes/${institutionId}?success=${encodeURIComponent("Sede aprobada por CPE.")}`);
@@ -415,13 +457,30 @@ export async function markCpeRechazado(formData: FormData): Promise<void> {
   await assertVisible(institutionId);
   await assertCpeDecisionAllowed(institutionId);
 
+  let updated: { id: string }[] = [];
   try {
-    await db
+    updated = await db
       .update(institutions)
       .set({ cpeDecision: "rechazado", cpeDecisionAt: new Date(), cpeDecisionBy: profile.id, cpeRejectionComment: comment })
-      .where(eq(institutions.id, institutionId));
+      .where(and(eq(institutions.id, institutionId), isNull(institutions.cpeDecision)))
+      .returning({ id: institutions.id });
   } catch (err) {
-    fail(institutionId, `No se pudo rechazar: ${err instanceof Error ? err.message : "error desconocido"}.`);
+    console.error("markCpeRechazado: fallo al actualizar", err);
+    fail(institutionId, "No se pudo rechazar. Intenta de nuevo.");
+  }
+  if (updated.length === 0) fail(institutionId, DECISION_TAKEN_MESSAGE);
+
+  try {
+    await db.insert(auditLog).values({
+      actorId: profile.id,
+      action: "cpe_rechazado",
+      entity: "institutions",
+      entityId: institutionId,
+      before: { cpeDecision: null },
+      after: { cpeDecision: "rechazado", cpeRejectionComment: comment },
+    });
+  } catch (err) {
+    console.error("cpe_rechazado: la decisión quedó guardada pero falló el registro de auditoría", err);
   }
 
   redirect(`/sedes/${institutionId}?success=${encodeURIComponent("Sede rechazada por CPE.")}`);
